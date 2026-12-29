@@ -2,6 +2,22 @@ KNIGHTFALL: LICENCES AND CREDITS
 
 Art: CraftPix (https://craftpix.net/file-licenses/). Used as part of the game; the art is not offered on its own.
 Music and sound: OpenGameArt, CC0.
+First level's forest: "Dark Forest" by Dread Knight (AncientBeast.com), with assets by Zuendholz,
+cropped and made to repeat, CC BY-SA 3.0 (https://opengameart.org/content/dark-forest).
+First level's ground: "Dirt Ground Seamless Free" by ForKotLow, CC0; "Mossy Rocks" by kurt,
+CC BY 3.0; "seamless, tiling tree bark texture" by Bart K., CC BY-SA 3.0; all from opengameart.org,
+cropped, mirrored or shrunk.
+First level's rocks, ferns, stumps, fire pit and metal: Poly Haven (https://polyhaven.com), CC0.
+
+FONT: CINZEL
+
+Copyright 2020 The Cinzel Project Authors (https://github.com/NDISCOVER/Cinzel)
+
+FONT: ALEGREYA
+
+Copyright 2011 The Alegreya Project Authors (https://github.com/huertatipografica/Alegreya)
+
+Both under the SIL Open Font License, Version 1.1, copied below for Tiny5.
 
 FONT: TINY5
 
