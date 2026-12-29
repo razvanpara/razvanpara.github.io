@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Knightfall</title>
+<meta name="claude:search" content="Knightfall, a fast 2D pixel-art action adventure that runs in the browser. A knight fights through a forest, a castle, a dungeon and a king's hall under a red moon, with sword combos, a shield, dashes and spells. Played with touch buttons on a phone, or with a keyboard or gamepad.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<style>
+:root{color-scheme:dark;--u:1px;--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px);--b:env(safe-area-inset-bottom,0px);--t:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{position:fixed;inset:0;overflow:hidden;background:#07050d;color:#f2e6c4;font:600 16px/1.4 ui-rounded,system-ui,sans-serif;
+ touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+#canvas{position:absolute;display:block;outline:none;image-rendering:pixelated}
+/* The start page */
+#start{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;padding:24px;text-align:center;z-index:3;
+ background:radial-gradient(circle at 50% 42%,#a3172b 0 min(24vh,34vw),#5a1020 calc(min(24vh,34vw) + 2px),#15122b calc(min(24vh,34vw) + 5px) 70%)}
+h1{font-size:clamp(34px,10vw,72px);letter-spacing:.06em;line-height:1;text-shadow:0 4px 0 #07050d}
+#go{font:inherit;font-size:20px;min-height:56px;padding:0 34px;border:2px solid #ffd65c;border-radius:12px;background:#16131f;color:#ffd65c;cursor:pointer}
+#go:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#go:disabled{border-color:#8a8fa8;color:#d5d8ea;cursor:default}
+#bar{width:220px;height:8px;background:#07050d;border-radius:4px;overflow:hidden}
+#bar i{display:block;height:100%;width:0;background:#ffd65c}
+#note{max-width:34ch;font-weight:500;font-size:14px;color:#f0dcc8}
+/* The touch buttons. --u grows and shrinks them with the screen. */
+#pad{position:absolute;inset:0;pointer-events:none;z-index:2;display:none}
+.touch.playing:not(.bare) #pad{display:block}
+#pad button{position:absolute;pointer-events:auto;touch-action:none;padding:0;border:2px solid #f2e6c466;border-radius:50%;
+ background:#16131f8c;color:#f2e6c4;display:grid;place-content:center;justify-items:center;font-family:inherit;font-weight:700;font-size:calc(10.5*var(--u));line-height:1;letter-spacing:.03em}
+#pad button.on{background:#ffd65ccc;color:#16131f;border-color:#ffd65c}
+#pad svg{width:46%;aspect-ratio:1;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;margin-bottom:calc(2*var(--u));pointer-events:none}
+#pad #hit{border-color:#ffd65c;background:#5a1020b0;font-size:calc(13*var(--u))}
+#pad #hit.on{background:#ffd65ccc}
+#dpad{position:absolute;pointer-events:auto;touch-action:none;width:calc(150*var(--u));height:calc(150*var(--u))}
+#dpad svg{position:absolute;inset:0;width:100%;height:100%;margin:0;stroke-width:1.2}
+#dpad path{fill:#16131f8c;stroke:#f2e6c466}
+#dpad path.on{fill:#ffd65ccc;stroke:#ffd65c}
+#dpad path.tip{fill:#f2e6c4;stroke:none}
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0">This browser cannot show the game.</canvas>
+
+<div id="pad" aria-label="Touch controls">
+ <div id="dpad"><svg viewBox="0 0 60 60">
+  <path data-k="left" d="M4 21h17l8 9-8 9H4a3 3 0 0 1-3-3V24a3 3 0 0 1 3-3z"/>
+  <path data-k="right" d="M56 21H39l-8 9 8 9h17a3 3 0 0 0 3-3V24a3 3 0 0 0-3-3z"/>
+  <path data-k="up" d="M21 4v17l9 8 9-8V4a3 3 0 0 0-3-3H24a3 3 0 0 0-3 3z"/>
+  <path data-k="down" d="M21 56V39l9-8 9 8v17a3 3 0 0 1-3 3H24a3 3 0 0 1-3-3z"/>
+  <path class="tip" d="M6 30l6-5v10zM54 30l-6-5v10zM30 6l-5 6h10zM30 54l-5-6h10z"/>
+ </svg></div>
+</div>
+
+<div id="start">
+ <h1>KNIGHTFALL</h1>
+ <button id="go" disabled>Loading</button>
+ <div id="bar"><i></i></div>
+ <p id="note"></p>
+</div>
+
+<script src="index.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id), root = document.documentElement;
+const canvas = $('canvas'), pad = $('pad'), go = $('go'), note = $('note'), fill = document.querySelector('#bar i');
+
+/* Keys: every touch button presses a key of the game, so the game needs no second set of controls. */
+const KEYS = {left:['ArrowLeft'], right:['ArrowRight'], up:['ArrowUp'], down:['ArrowDown'], hit:['KeyJ','j'], heavy:['KeyK','k'],
+  jump:['Space',' '], dodge:['ShiftLeft','Shift'], block:['KeyI','i'], spell:['KeyL','l'], swap:['KeyE','e'], salve:['KeyF','f'], pause:['Escape']};
+const held = new Set();
+function press(name, down) {
+  if (held.has(name) === down) return;
+  down ? held.add(name) : held.delete(name);
+  const [code, key = code] = KEYS[name];
+  canvas.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', {code, key, bubbles: true, cancelable: true}));
+  document.querySelectorAll(`[data-k=${name}]`).forEach(e => e.classList.toggle('on', down));
+}
+const letGo = () => { for (const name of [...held]) press(name, false); fingers.clear(); };
+const fingers = new Map();
+
+/* The game hides the buttons on the title and while a card is chosen by tapping it. */
+root.classList.add('bare');
+window.knightfallButtons = on => { if (!on) { letGo(); stop(); } root.classList.toggle('bare', !on); };
+
+/* The buttons: the big one in the corner, the others on an arc around it.
+   deg is the place on the arc: 180 is straight left, 90 straight up. */
+const icon = d => `<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
+const ARC = 126, CORNER = 66;
+const BUTTONS = [
+  {k:'hit',   text:'HIT',   size:88, icon:'M20 4l-10 10M20 4h-4L8 12l4 4 8-8zM6 12l6 6M8 16l-4 4'},
+  {k:'jump',  text:'JUMP',  size:58, deg:191, icon:'M12 20V5M5 12l7-7 7 7'},
+  {k:'dodge', text:'DODGE', size:58, deg:163, icon:'M4 6l6 6-6 6M12 6l6 6-6 6'},
+  {k:'block', text:'BLOCK', size:58, deg:135, icon:'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z'},
+  {k:'heavy', text:'HEAVY', size:58, deg:107, icon:'M12 21V9M5 4h14v6H5z'},
+  {k:'spell', text:'SPELL', size:58, deg:79,  icon:'M12 3l2.5 6.5L21 12l-6.500 2.500L12 21l-2.500-6.500L3 12l6.500-2.500z'},
+  {k:'swap',  text:'SWAP',  size:42, deg:93, arc:182},
+  {k:'salve', text:'SALVE', size:46, deg:121, arc:182, icon:'M8 3h8v4H8zM7 7h10l2 5v6a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3v-6zM12 11v6M9 14h6'},
+  {k:'pause', text:'II',    size:38},
+];
+for (const b of BUTTONS) {
+  const e = b.el = document.createElement('button');
+  e.id = b.k; e.dataset.k = b.k; e.tabIndex = -1; e.setAttribute('aria-label', b.k);
+  e.innerHTML = (b.icon ? icon(b.icon) : '') + b.text;
+  pad.append(e);
+  e.addEventListener('pointerdown', ev => { ev.preventDefault(); try { e.setPointerCapture(ev.pointerId); } catch {} fingers.set(ev.pointerId, b.k); press(b.k, true); });
+  for (const end of ['pointerup', 'pointercancel', 'lostpointercapture'])
+    e.addEventListener(end, ev => { if (fingers.get(ev.pointerId) === b.k) { fingers.delete(ev.pointerId); if (![...fingers.values()].includes(b.k)) press(b.k, false); } });
+}
+
+/* The D-pad follows the finger, so it can slide from left to right without lifting. */
+const dpad = $('dpad');
+let thumb = null;
+function steer(ev) {
+  const r = dpad.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * 2 - 1, y = (ev.clientY - r.top) / r.height * 2 - 1;
+  const far = Math.hypot(x, y) > 0.16, ax = Math.abs(x), ay = Math.abs(y);
+  // Down and up need a clear push, so running never crouches or moves a menu by accident.
+  press('left', far && x < 0 && ax > ay * 0.45);
+  press('right', far && x > 0 && ax > ay * 0.45);
+  press('up', far && y < 0 && ay > ax * 1.1);
+  press('down', far && y > 0 && ay > ax * 0.8);
+}
+const stop = () => { thumb = null; for (const k of ['left', 'right', 'up', 'down']) press(k, false); };
+dpad.addEventListener('pointerdown', ev => { ev.preventDefault(); if (thumb !== null) return; thumb = ev.pointerId; try { dpad.setPointerCapture(thumb); } catch {} steer(ev); });
+dpad.addEventListener('pointermove', ev => { if (ev.pointerId === thumb) steer(ev); });
+for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) dpad.addEventListener(end, ev => { if (ev.pointerId === thumb) stop(); });
+addEventListener('blur', () => { letGo(); stop(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { letGo(); stop(); } });
+for (const e of ['touchstart', 'touchmove']) pad.addEventListener(e, ev => ev.preventDefault(), {passive: false});
+for (const e of ['contextmenu', 'gesturestart', 'dblclick']) document.addEventListener(e, ev => ev.preventDefault());
+
+/* Where things go. Phone upright: picture on top, buttons below. Sideways: picture in the middle, buttons over its edges. */
+function touchOn() { window.knightfallTouch = true; root.classList.add('touch'); layout(); }
+const inset = side => parseFloat(getComputedStyle(probe)[side]) || 0;
+const probe = document.body.appendChild(document.createElement('div'));
+probe.style.cssText = 'position:absolute;visibility:hidden;padding:var(--t) var(--r) var(--b) var(--l)';
+function layout() {
+  const W = innerWidth, H = innerHeight, touch = root.classList.contains('touch');
+  const l = inset('paddingLeft'), r = inset('paddingRight'), t = inset('paddingTop'), b = inset('paddingBottom');
+  const upright = touch && H > W * 1.1;
+  const w = Math.min(W, (H - (upright ? t : 0)) * 16 / 9), h = w * 9 / 16;
+  const x = (W - w) / 2, y = upright ? t + Math.max(0, (H - t - b - h - 330) * 0.3) : (H - h) / 2;
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  Object.assign(canvas.style, {left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px'});
+  const cw = Math.round(w * dpr), ch = Math.round(h * dpr);
+  if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
+  if (!touch) return;
+  const room = upright ? H - b - (y + h) : H;
+  const u = Math.max(0.6, Math.min(1.5, room / (upright ? 300 : 330), (W - l - r) / 402));
+  root.style.setProperty('--u', u + 'px');
+  // Upright there is room to spare, so the thumbs get their buttons a little higher.
+  const lift = upright ? Math.max(0, (room - 270 * u) * 0.4) : 0;
+  const cx = W - r - (CORNER + 4) * u, cy = H - b - lift - (CORNER + 2) * u;
+  const put = (e, mx, my, size) => Object.assign(e.style, {left: mx - size / 2 + 'px', top: my - size / 2 + 'px', width: size + 'px', height: size + 'px'});
+  for (const {k, el, size, deg, arc = ARC} of BUTTONS) {
+    if (k === 'pause') { upright ? put(el, W / 2, y + h + 30 * u, size * u) : put(el, x + w * 0.42, Math.max(y, t) + 26 * u, size * u); continue; }
+    const a = (deg || 0) * Math.PI / 180, d = deg ? arc * u : 0;
+    put(el, cx + Math.cos(a) * d, cy - Math.sin(a) * d, size * u);
+  }
+  put(dpad, l + 90 * u, H - b - lift - 88 * u, 150 * u);
+}
+addEventListener('resize', layout);
+addEventListener('orientationchange', () => setTimeout(layout, 300));
+addEventListener('touchstart', () => { if (!window.knightfallTouch) touchOn(); }, {passive: true, capture: true});
+if (matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && matchMedia('(hover: none)').matches)) touchOn();
+layout();
+
+/* Sound may only start from a finger that lifts, so wake it whenever one does. */
+const sounds = [];
+for (const name of ['AudioContext', 'webkitAudioContext']) {
+  const Real = window[name];
+  if (Real) window[name] = class extends Real { constructor(...a) { super(...a); sounds.push(this); } };
+}
+for (const e of ['pointerup', 'touchend', 'click', 'keydown'])
+  addEventListener(e, () => sounds.forEach(s => { if (s.state !== 'running') s.resume().catch(() => {}); }), {capture: true, passive: true});
+
+/* The engine is packed in engine.bin and unpacked here. */
+const plain = window.fetch.bind(window);
+window.fetch = async (what, opts) => {
+  const url = String(what && what.url || what);
+  if (!/index\.wasm(\?|$)/.test(url)) return plain(what, opts);
+  const packed = await plain(url.replace('index.wasm', 'engine.bin'), opts);
+  if (!packed.ok) return packed;
+  return new Response(packed.body.pipeThrough(new DecompressionStream('gzip')), {headers: {'Content-Type': 'application/wasm'}});
+};
+
+function fail(why) { console.error(why); go.textContent = 'It did not start'; note.textContent = String(why && why.message || why); }
+const missing = Engine.getMissingFeatures({threads: false});
+if (missing.length || !window.DecompressionStream) fail('This browser is too old for the game. ' + missing.join(' '));
+else {
+  const config = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":17823196,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+  config.onProgress = (now, all) => { if (all) fill.style.width = Math.min(100, now / all * 100) + '%'; };
+  const engine = new Engine(config);
+  note.textContent = 'About 27 MB to load.';
+  // The engine keeps quiet when its own file does not arrive, so listen for that here.
+  Engine.load('index', config.fileSizes['index.wasm']).catch(fail);
+  const loaded = Promise.all([engine.init('index'), engine.preloadFile('index.pck')]);
+  loaded.then(() => {
+    go.disabled = false; go.textContent = 'Play'; $('bar').remove();
+    note.textContent = window.knightfallTouch ? 'Best with the phone held sideways. Upright works too.' : 'Keyboard or gamepad. H shows the keys in the training room. A gamepad button starts too, but click once for sound.';
+    go.addEventListener('click', () => {
+      go.disabled = true; go.textContent = 'Starting';
+      if (window.knightfallTouch && root.requestFullscreen)
+        root.requestFullscreen({navigationUI: 'hide'}).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {});
+      engine.start({args: ['--main-pack', 'index.pck']}).then(() => { $('start').remove(); root.classList.add('playing'); layout(); canvas.focus(); }, fail);
+    }, {once: true});
+    // A gamepad cannot click, so a button on it presses Play. It starts on the
+    // release, or the held button would also pick the first line of the title.
+    let down = false;
+    const watch = () => {
+      if (go.disabled) return;
+      const now = !!navigator.getGamepads && [...navigator.getGamepads()].some(p => p && p.buttons.some(b => b.pressed));
+      if (down && !now) go.click();
+      else { down = now; requestAnimationFrame(watch); }
+    };
+    watch();
+  }, fail);
+}
+}
+</script>
+</body>
+</html>
+
