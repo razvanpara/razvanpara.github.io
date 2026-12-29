@@ -195,13 +195,23 @@ else {
   const loaded = Promise.all([engine.init('index'), engine.preloadFile('index.pck')]);
   loaded.then(() => {
     go.disabled = false; go.textContent = 'Play'; $('bar').remove();
-    note.textContent = window.knightfallTouch ? 'Best with the phone held sideways. Upright works too.' : 'Keyboard or gamepad. H shows the keys in the training room.';
+    note.textContent = window.knightfallTouch ? 'Best with the phone held sideways. Upright works too.' : 'Keyboard or gamepad. H shows the keys in the training room. A gamepad button starts too, but click once for sound.';
     go.addEventListener('click', () => {
       go.disabled = true; go.textContent = 'Starting';
       if (window.knightfallTouch && root.requestFullscreen)
         root.requestFullscreen({navigationUI: 'hide'}).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {});
       engine.start({args: ['--main-pack', 'index.pck']}).then(() => { $('start').remove(); root.classList.add('playing'); layout(); canvas.focus(); }, fail);
     }, {once: true});
+    // A gamepad cannot click, so a button on it presses Play. It starts on the
+    // release, or the held button would also pick the first line of the title.
+    let down = false;
+    const watch = () => {
+      if (go.disabled) return;
+      const now = !!navigator.getGamepads && [...navigator.getGamepads()].some(p => p && p.buttons.some(b => b.pressed));
+      if (down && !now) go.click();
+      else { down = now; requestAnimationFrame(watch); }
+    };
+    watch();
   }, fail);
 }
 }
