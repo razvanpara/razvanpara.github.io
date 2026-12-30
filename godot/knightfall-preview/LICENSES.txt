@@ -2,20 +2,22 @@ KNIGHTFALL: LICENCES AND CREDITS
 
 Art: CraftPix (https://craftpix.net/file-licenses/). Used as part of the game; the art is not offered on its own.
 Music and sound: OpenGameArt, CC0.
-First level's forest: "Dark Forest" by Dread Knight (AncientBeast.com), with assets by Zuendholz,
-cropped and made to repeat, CC BY-SA 3.0 (https://opengameart.org/content/dark-forest).
-First level's ground: "Dirt Ground Seamless Free" by ForKotLow, CC0; "Mossy Rocks" by kurt,
-CC BY 3.0; "seamless, tiling tree bark texture" by Bart K., CC BY-SA 3.0; all from opengameart.org,
+Modern look, figures and scenery: KayKit packs by Kay Lousberg (Adventurers, Skeletons, Dungeon
+Remastered, Halloween Bits) and Nature Kit by Kenney, all CC0, drawn into flat pictures.
+Modern look, spell pictures: Particle Pack by Kenney, CC0.
+Modern look, music and effects: the CC0 pieces listed in docs/CREDITS.md.
+Also included: "Mossy Rocks" by kurt,
+CC BY 3.0; "seamless, tiling tree bark texture" by Bart K., CC BY-SA 3.0; both from opengameart.org,
 cropped, mirrored or shrunk.
-First level's rocks, ferns, stumps, fire pit and metal: Poly Haven (https://polyhaven.com), CC0.
 
-FONT: CINZEL
+FONT: LILITA ONE
 
-Copyright 2020 The Cinzel Project Authors (https://github.com/NDISCOVER/Cinzel)
+Copyright (c) 2011 Juan Montoreano (juan@remolacha.biz), 
+with Reserved Font Name Lilita
 
-FONT: ALEGREYA
+FONT: NUNITO
 
-Copyright 2011 The Alegreya Project Authors (https://github.com/huertatipografica/Alegreya)
+Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)
 
 Both under the SIL Open Font License, Version 1.1, copied below for Tiny5.
 
